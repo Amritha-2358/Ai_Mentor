@@ -206,6 +206,8 @@ function ReportModal({ report, onClose, onActionComplete }) {
   const [submitting, setSubmitting] = useState(false);
   const [showRejectModal, setShowRejectModal] = useState(false);
   const { showToast } = useToast();
+  const [reply, setReply] = useState("");
+  const [replyLoading, setReplyLoading] = useState(false);
 
   const isCertificate =
     report?.reportType?.toLowerCase() === "certificate" ||
@@ -225,6 +227,28 @@ function ReportModal({ report, onClose, onActionComplete }) {
       showToast(err.message || "Failed to update report", "error");
     } finally {
       setSubmitting(false);
+    }
+  };
+  const handleSendReply = async (e) => {
+    e.preventDefault();
+
+    if (!reply.trim()) return;
+
+    try {
+      setReplyLoading(true);
+
+      await callApi(`/admin/course-reports/${report.id}/replies`, {
+        method: "POST",
+        body: JSON.stringify({ message: reply.trim() }),
+      });
+
+      setReply("");
+      showToast("Reply sent successfully", "success");
+      onActionComplete?.();
+    } catch (err) {
+      showToast(err.message || "Failed to send reply", "error");
+    } finally {
+      setReplyLoading(false);
     }
   };
 
@@ -310,7 +334,50 @@ function ReportModal({ report, onClose, onActionComplete }) {
                 </p>
               </div>
             </div>
+            {/* Support Conversation */}
+            <div className="mt-6 space-y-4">
+              <h4 className="text-sm font-black uppercase tracking-wider text-main">
+                Support Conversation
+              </h4>
 
+              <div className="max-h-60 overflow-y-auto space-y-3">
+                {(report.messages || []).map((msg, index) => (
+                  <div key={index} className="p-3 rounded-xl bg-canvas-alt border border-border">
+                    <p className="text-xs font-bold text-teal-400">
+                      {msg.role === "staff" ? "Support Team" : "Learner"}
+                    </p>
+
+                    <p className="text-sm text-main mt-1">{msg.message}</p>
+
+                    <small className="text-muted">{new Date(msg.createdAt).toLocaleString()}</small>
+                  </div>
+                ))}
+
+                {(!report.messages || report.messages.length === 0) && (
+                  <p className="text-xs text-muted">No replies yet.</p>
+                )}
+              </div>
+
+              <form onSubmit={handleSendReply} className="space-y-3">
+                <textarea
+                  value={reply}
+                  onChange={(e) => setReply(e.target.value)}
+                  placeholder="Reply to learner..."
+                  rows={3}
+                  maxLength={5000}
+                  required
+                  className="w-full p-3 rounded-xl bg-canvas-alt border border-border text-sm text-main resize-none"
+                />
+
+                <button
+                  type="submit"
+                  disabled={replyLoading || !reply.trim()}
+                  className="px-5 py-2 rounded-xl bg-teal-500 text-white text-sm font-bold disabled:opacity-50"
+                >
+                  {replyLoading ? "Sending..." : "Send Reply"}
+                </button>
+              </form>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="p-4 bg-canvas-alt rounded-2xl border border-border">
                 <p className="text-[10px] font-black uppercase tracking-widest text-muted mb-2">

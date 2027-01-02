@@ -50,9 +50,20 @@ CourseReport.init(
       type: DataTypes.TEXT,
       allowNull: false,
     },
+    priority: {
+      type: DataTypes.ENUM("low", "normal", "high", "urgent"),
+      allowNull: false,
+      defaultValue: "normal",
+    },
+
+    messages: {
+      type: DataTypes.JSONB,
+      allowNull: false,
+      defaultValue: [],
+    },
 
     status: {
-      type: DataTypes.ENUM("pending", "resolved"),
+      type: DataTypes.ENUM("pending", "resolved","rejected"),
       defaultValue: "pending",
     },
   },

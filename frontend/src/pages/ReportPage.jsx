@@ -1,5 +1,5 @@
 import { apiFetch as fetch } from "../lib/api";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Flag, Mail, Phone, FileText, Award, CheckCircle2, AlertCircle } from "lucide-react";
 import API_BASE_URL from "../lib/api";
 import FloatingAssistant from "../components/common/FloatingAssistant";
@@ -15,11 +15,89 @@ const ReportPage = () => {
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
+  const [tickets, setTickets] = useState([]);
+  const [ticketsLoading, setTicketsLoading] = useState(true);
+  const [selectedTicket, setSelectedTicket] = useState(null);
+  const [reply, setReply] = useState("");
+  const [replyLoading, setReplyLoading] = useState(false);
 
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
     setError("");
   };
+  const loadTickets = async () => {
+  try {
+    const token = localStorage.getItem("token");
+
+    const response = await fetch(`${API_BASE_URL}/api/course-reports`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error("Failed to load tickets");
+    }
+
+    const result = await response.json();
+    setTickets(result.data || []);
+  } catch (err) {
+    console.error("Ticket loading error:", err);
+  } finally {
+    setTicketsLoading(false);
+  }
+};
+
+useEffect(() => {
+  loadTickets();
+}, []);
+  const handleReplySubmit = async (e) => {
+  e.preventDefault();
+
+  if (!reply.trim() || !selectedTicket) return;
+
+  setReplyLoading(true);
+
+  try {
+    const token = localStorage.getItem("token");
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/course-reports/${selectedTicket.id}/replies`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ message: reply.trim() }),
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(result.message || "Failed to send reply");
+    }
+
+    setReply("");
+    await loadTickets();
+
+    const detailResponse = await fetch(
+      `${API_BASE_URL}/api/course-reports/${selectedTicket.id}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      }
+    );
+
+    const detail = await detailResponse.json();
+    setSelectedTicket(detail.data || null);
+  } catch (err) {
+    setError(err.message);
+  } finally {
+    setReplyLoading(false);
+  }
+};
+
 
   const validate = () => {
     if (!form.email.trim()) return "Email is required.";
@@ -237,6 +315,66 @@ const ReportPage = () => {
         </p>
       </div>
       <FloatingAssistant />
+      {/* Learner Ticket History */}
+<section className="ticket-history">
+  <h2>My Support Tickets</h2>
+
+  {ticketsLoading ? (
+    <LoadingSpinner />
+  ) : tickets.length === 0 ? (
+    <p>No support tickets found.</p>
+  ) : (
+    tickets.map((ticket) => (
+      <button
+        type="button"
+        key={ticket.id}
+        onClick={() => setSelectedTicket(ticket)}
+        className="ticket-item"
+      >
+        <span>{ticket.reportType}</span>
+        <span>Status: {ticket.status}</span>
+        <span>
+          {new Date(ticket.createdAt).toLocaleDateString()}
+        </span>
+      </button>
+    ))
+  )}
+
+  {selectedTicket && (
+    <div className="ticket-conversation">
+      <h3>Ticket Conversation</h3>
+
+      <p><strong>Issue:</strong> {selectedTicket.description}</p>
+      <p><strong>Status:</strong> {selectedTicket.status}</p>
+
+      {(selectedTicket.messages || []).map((msg, index) => (
+        <div key={index} className="ticket-message">
+          <strong>
+            {msg.role === "staff" ? "Support Team" : "You"}
+          </strong>
+          <p>{msg.message}</p>
+          <small>
+            {new Date(msg.createdAt).toLocaleString()}
+          </small>
+        </div>
+      ))}
+
+      <form onSubmit={handleReplySubmit}>
+        <textarea
+          value={reply}
+          onChange={(e) => setReply(e.target.value)}
+          placeholder="Write your reply..."
+          maxLength={5000}
+          required
+        />
+
+        <button type="submit" disabled={replyLoading}>
+          {replyLoading ? "Sending..." : "Send Reply"}
+        </button>
+      </form>
+    </div>
+  )}
+</section>
     </main>
   );
 };

@@ -49,6 +49,17 @@ export const CourseReports = sequelize.define(
       type: DataTypes.TEXT,
       allowNull: true,
     },
+    priority: {
+      type: DataTypes.ENUM("low", "normal", "high", "urgent"),
+      allowNull: false,
+      defaultValue: "normal",
+    },
+
+    messages: {
+     type: DataTypes.JSONB,
+     allowNull: false,
+     defaultValue: [],
+    },
 
     status: {
       type: DataTypes.ENUM("pending", "resolved", "rejected"),

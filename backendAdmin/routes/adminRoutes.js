@@ -44,6 +44,7 @@ import {
   getAllCourseReports,
   updateReportStatus,
   deleteReport,
+  replyToCourseReport,
 } from "../controllers/courseReportsController.js";
 import { protectAdmin, superAdminOnly } from "../middleware/adminAuthMiddleware.js";
 import { adminLoginLimiter } from "../middleware/rateLimiter.js";
@@ -90,6 +91,11 @@ router.delete("/notifications/clear", protectAdmin, clearAllNotifications);
 router.get("/course-reports", protectAdmin, getAllCourseReports);
 router.patch("/course-reports/:id", protectAdmin, updateReportStatus);
 router.delete("/course-reports/:id", protectAdmin, deleteReport);
+router.post(
+  "/course-reports/:id/replies",
+  protectAdmin,
+  replyToCourseReport,
+);
 
 // DISCUSSION MODERATION ROUTES
 router.put("/discussions/:id/hide", protectAdmin, hideDiscussion);

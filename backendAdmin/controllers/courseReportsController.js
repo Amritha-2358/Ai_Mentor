@@ -112,3 +112,68 @@ export const getAllCourseReports = async (req, res) => {
     return sendServerError(req, res, err, "courseReportsController.getAllCourseReports");
   }
 };
+export const replyToCourseReport = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const message = req.body.message?.trim();
+
+    if (!message || message.length > 5000) {
+      return res.status(400).json({
+        message: "Message is required and must not exceed 5000 characters",
+      });
+    }
+
+    const report = await CourseReports.findByPk(id);
+
+    if (!report) {
+      return res.status(404).json({
+        message: "Report not found",
+      });
+    }
+
+    const messages = Array.isArray(report.messages)
+      ? [...report.messages]
+      : [];
+
+    messages.push({
+      userId: req.admin.id,
+      role: "staff",
+      message,
+      createdAt: new Date().toISOString(),
+    });
+
+    report.messages = messages;
+    report.changed("messages", true);
+    await report.save();
+
+    try {
+      await Notification.create({
+        userId: report.userId,
+        title: "Support team replied",
+        message: message.slice(0, 255),
+        type: "account",
+        metadata: {
+          reportId: report.id,
+        },
+      });
+    } catch (notifyErr) {
+      logServerError(
+        req,
+        notifyErr,
+        "courseReportsController.replyToCourseReport.notification",
+      );
+    }
+
+    return res.status(200).json({
+      message: "Reply sent successfully",
+      data: report,
+    });
+  } catch (err) {
+    return sendServerError(
+      req,
+      res,
+      err,
+      "courseReportsController.replyToCourseReport",
+    );
+  }
+};

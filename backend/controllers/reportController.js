@@ -4,8 +4,7 @@ import User from "../models/User.js";
 import { createNotification } from "./notificationController.js";
 import AdminNotification from "../models/AdminNotification.js";
 import CourseReport from "../models/CourseReport.js";
-import { sendServerError, sendApiError } from "../utils/apiError.js";
-
+import { sendServerError } from "../utils/apiError.js";
 // Roles that moderate course reports. These are the User.role enum values in
 // backend/models/User.js ("superadmin" is lowercase there, as in
 // communityController and sidebarController). The separate Admin table
@@ -99,5 +98,100 @@ export const createReport = async (req, res) => {
     return res.status(201).json(report);
   } catch (err) {
     return sendServerError(req, res, err, "reportController.createReport");
+  }
+};
+// @desc Get logged-in learner's support tickets
+// @route GET /api/course-reports
+export const getMyReports = async (req, res) => {
+  try {
+    const reports = await CourseReport.findAll({
+      where: { userId: req.user.id },
+      order: [["createdAt", "DESC"]],
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: reports,
+    });
+  } catch (err) {
+    return sendServerError(req, res, err, "reportController.getMyReports");
+  }
+};
+
+// @desc Get one learner's ticket
+// @route GET /api/course-reports/:id
+export const getMyReport = async (req, res) => {
+  try {
+    const report = await CourseReport.findOne({
+      where: {
+        id: req.params.id,
+        userId: req.user.id,
+      },
+    });
+
+    if (!report) {
+      return res.status(404).json({
+        success: false,
+        message: "Ticket not found",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: report,
+    });
+  } catch (err) {
+    return sendServerError(req, res, err, "reportController.getMyReport");
+  }
+};
+
+// @desc Reply to learner's ticket
+// @route POST /api/course-reports/:id/replies
+export const replyToMyReport = async (req, res) => {
+  try {
+    const message = req.body.message?.trim();
+
+    if (!message || message.length > 5000) {
+      return res.status(400).json({
+        success: false,
+        message: "Message is required and must not exceed 5000 characters",
+      });
+    }
+
+    const report = await CourseReport.findOne({
+      where: {
+        id: req.params.id,
+        userId: req.user.id,
+      },
+    });
+
+    if (!report) {
+      return res.status(404).json({
+        success: false,
+        message: "Ticket not found",
+      });
+    }
+
+    const messages = Array.isArray(report.messages)
+      ? report.messages
+      : [];
+
+    messages.push({
+      userId: req.user.id,
+      role: "learner",
+      message,
+      createdAt: new Date().toISOString(),
+    });
+
+    report.messages = messages;
+    report.changed("messages", true);
+    await report.save();
+
+    return res.status(200).json({
+      success: true,
+      data: report,
+    });
+  } catch (err) {
+    return sendServerError(req, res, err, "reportController.replyToMyReport");
   }
 };
